@@ -7,14 +7,14 @@ set $up k
 set $right l
 
 set $term "foot -e tmux new-session -A -s base"
-set $browser "firefox"
+set $browser "waterfox"
 set $menu "wmenu-run"
 set $bin "$HOME/.dotfiles/bin"
 set $colorpicker "hyprpicker -a"
 set $zoom "woomer"
 set $locker "swaylock -f -c 000000"
 
-set $global_font "iosevka 10"
+set $global_font "IosevkaTermNerdFont 10"
 font $global_font
 
 
