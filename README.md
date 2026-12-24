@@ -25,14 +25,14 @@
 | ***Terminal*** | [***`Foot`***](https://codeberg.org/dnkl/foot) |
 | ***Shell*** | [***`Zsh & Rac`***](https://github.com/lomarco/rac) |
 | ***Editor*** | [***`NeoVim`***](https://neovim.io) |
-| ***Web Browser*** | [***`Firefox`***](https://www.firefox.com/) |
+| ***Web Browser*** | [***`Waterfox`***](https://waterfox.com) |
 | ***Multiplexer*** | [***`Tmux`***](https://github.com/tmux/tmux/wiki) |
 | ***Password Manager*** | [***`Pass`***](https://www.passwordstore.org) |
-| ***WiFi Manager*** | [***`Network Manager`***](https://networkmanager.dev) |
+| ***WiFi Manager*** | [***`Iwd`***](https://git.kernel.org/pub/scm/network/wireless/iwd.git) |
 | ***Notification Manager*** | [***`Fnott`***](https://codeberg.org/dnkl/fnott) |
 | ***File Manager*** | [***`Yazi`***](https://yazi-rs.github.io) |
 | ***Notes Manager*** | [***`Noca`***](https://github.com/lomarco/noca) |
-| ***Bootloader*** | [***`EFI Stub`***](https://github.com/lomarco/dotfiles/blob/master/bin/efistub-boot) |
+| ***Bootloader*** | [***`EFI Stub`***](https://github.com/lomarco/dotfiles/blob/master/bin/setup-arch-uki) |
 
 ## Gallery
 
