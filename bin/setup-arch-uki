@@ -25,7 +25,7 @@ if [ -z "${ROOT_UUID}" ]; then
 fi
 
 mkdir -p /etc/kernel
-echo "root=UUID=${ROOT_UUID} rw quiet loglevel=3 nowatchdog" > /etc/kernel/cmdline
+echo "root=UUID=${ROOT_UUID} rw quiet loglevel=3" > /etc/kernel/cmdline
 
 mkdir -p "${EFI_MOUNT}/EFI/Linux"
 
