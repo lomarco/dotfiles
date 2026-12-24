@@ -1,0 +1,122 @@
+#!/bin/sh
+
+set -eu
+
+usage() {
+  echo "usage: $0 <install|uninstall> <src_dir> <dst_dir> [ignore_regex]" >&2
+  exit 2
+}
+
+die() {
+  echo "dotlinks: $*" >&2
+  exit 1
+}
+
+[ "$#" -ge 3 ] && [ "$#" -le 4 ] || usage
+mode=$1
+src_arg=$2
+dst_arg=$3
+ignore=${4:-'^\.git$'}
+
+case $mode in
+  install|uninstall) ;;
+  *) usage ;;
+esac
+
+[ -d "$src_arg" ] || die "package directory not found: $src_arg"
+src_root=$(CDPATH= cd -- "$src_arg" && pwd -P)
+
+if [ "$mode" = install ]; then
+  mkdir -p -- "$dst_arg"
+fi
+[ -d "$dst_arg" ] || die "target directory not found: $dst_arg"
+dst_root=$(CDPATH= cd -- "$dst_arg" && pwd -P)
+
+symlink_target() {
+  link_target=$(readlink -- "$1")
+  case $link_target in
+    /*) realpath -m -- "$link_target" ;;
+    *)  realpath -m -- "$(dirname -- "$1")/$link_target" ;;
+  esac
+}
+
+ignored() {
+  old_ifs=$IFS
+  IFS=/
+  set -f
+  for part in $1; do
+    if printf '%s\n' "$part" | grep -Eq -- "$ignore"; then
+      set +f
+      IFS=$old_ifs
+      return 0
+    fi
+  done
+  set +f
+  IFS=$old_ifs
+  return 1
+}
+
+check_parents() {
+  p=$(dirname -- "$1")
+  while [ "$p" != "$dst_root" ] && [ "$p" != "/" ]; do
+    [ ! -L "$p" ] || die "refusing to link through symlinked directory: $p"
+    p=$(dirname -- "$p")
+  done
+}
+
+plan=$(mktemp)
+found=$(mktemp)
+trap 'rm -f -- "$plan" "$found"' EXIT
+find "$src_root" -type f -print > "$found"
+
+while IFS= read -r src; do
+  rel=${src#"${src_root}/"}
+  ignored "$rel" || printf '%s\n' "$rel" >> "$plan"
+done < "$found"
+
+if [ "$mode" = install ]; then
+  while IFS= read -r rel; do
+    dst=$dst_root/$rel
+    src=$src_root/$rel
+    if [ -L "$dst" ]; then
+      cur=$(symlink_target "$dst")
+      [ "$cur" = "$src" ] || die "conflict: $dst is a symlink to $cur (expected $src)"
+    elif [ -e "$dst" ]; then
+      die "conflict: $dst already exists and is not a symlink"
+    fi
+    check_parents "$dst"
+  done < "$plan"
+fi
+
+while IFS= read -r rel; do
+  src=$src_root/$rel
+  dst=$dst_root/$rel
+  dst_dir=$(dirname -- "$dst")
+
+  if [ "$mode" = uninstall ]; then
+    if [ -L "$dst" ] && [ "$(symlink_target "$dst")" = "$src" ]; then
+      if [ "${DRY_RUN:-0}" = 1 ]; then
+        echo "rm  $dst"
+      else
+        rm -f -- "$dst"
+        p=$dst_dir
+        while [ "$p" != "$dst_root" ] && [ "$p" != "/" ]; do
+          rmdir -- "$p" 2>/dev/null || :
+          p=$(dirname -- "$p")
+        done
+      fi
+    fi
+    continue
+  fi
+
+  [ ! -L "$dst" ] || continue
+  link=$(realpath -m --relative-to="$dst_dir" -- "$src")
+  if [ "${DRY_RUN:-0}" = 1 ]; then
+    echo "ln  $dst -> $link"
+    continue
+  fi
+
+  mkdir -p -- "$dst_dir"
+  ln -s -- "$link" "$dst"
+  echo "ln  $dst -> $link"
+done < "$plan"

@@ -1,3 +1,4 @@
+LINKS          = ./dotlinks
 HOME_CONFIGS   = home
 NIXOS_CONFIGS  = nixos
 GPG_CONFIGS    = gpg
@@ -6,6 +7,7 @@ HOME_TARGET    = $(HOME)
 NIXOS_TARGET   = /etc/nixos
 GPG_TARGET     = $(HOME)/.gnupg
 BIN_TARGET     = /usr/local/bin
+NIXOS_IGNORE   = ^(\.git|\.stow-local-ignore|LICENSE|.*\.md)
 
 all: help
 
@@ -22,29 +24,27 @@ help:
 	@echo "  unbin   - Uninstall bin scripts"
 
 home:
-	stow -v -t $(HOME_TARGET) $(HOME_CONFIGS)
+	$(LINKS) install $(HOME_CONFIGS) $(HOME_TARGET)
 
 unhome:
-	stow -D -v -t $(HOME_TARGET) $(HOME_CONFIGS)
+	$(LINKS) uninstall $(HOME_CONFIGS) $(HOME_TARGET)
 
 nixos:
-	sudo stow -v -t $(NIXOS_TARGET) $(NIXOS_CONFIGS)
+	sudo $(LINKS) install $(NIXOS_CONFIGS) $(NIXOS_TARGET) '$(NIXOS_IGNORE)'
 
 unnixos:
-	sudo stow -D -v -t $(NIXOS_TARGET) $(NIXOS_CONFIGS)
+	sudo $(LINKS) uninstall $(NIXOS_CONFIGS) $(NIXOS_TARGET) '$(NIXOS_IGNORE)'
 
 gpg:
-	mkdir -p $(GPG_TARGET)
-	stow -v -t $(GPG_TARGET) $(GPG_CONFIGS)
+	$(LINKS) install $(GPG_CONFIGS) $(GPG_TARGET)
 
 ungpg:
-	stow -D -v -t $(GPG_TARGET) $(GPG_CONFIGS)
+	$(LINKS) uninstall $(GPG_CONFIGS) $(GPG_TARGET)
 
 bin:
-	sudo mkdir -p /usr/local/bin/
-	sudo stow -v -t $(BIN_TARGET) $(BIN_CONFIGS)
+	sudo $(LINKS) install $(BIN_CONFIGS) $(BIN_TARGET)
 
 unbin:
-	sudo stow -Dv -t $(BIN_TARGET) $(BIN_CONFIGS)
+	sudo $(LINKS) uninstall $(BIN_CONFIGS) $(BIN_TARGET)
 
 .PHONY: all help home unhome nixos unnixos bin unbin gpg ungpg
