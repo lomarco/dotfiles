@@ -6,7 +6,17 @@ DISK="/dev/nvme0n1"
 EFI_PART_NUM="1"
 ROOT_DEV="/dev/nvme0n1p2"
 KERNEL="linux-zen"
-LABEL="Hello, i'm arch linux"
+LABEL="Arch Linux (${KERNEL})"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Error: run this script as root"
+    exit 1
+fi
+
+if ! mountpoint -q "${EFI_MOUNT}"; then
+    echo "Error: ${EFI_MOUNT} is not mounted"
+    exit 1
+fi
 
 ROOT_UUID=$(blkid -s UUID -o value "${ROOT_DEV}")
 if [ -z "${ROOT_UUID}" ]; then
@@ -23,24 +33,32 @@ cat <<EOF > "/etc/mkinitcpio.d/${KERNEL}.preset"
 ALL_config="/etc/mkinitcpio.conf"
 ALL_kver="/boot/vmlinuz-${KERNEL}"
 
-PRESETS=('default')
+PRESETS=('default' 'fallback')
 
 default_uki="${EFI_MOUNT}/EFI/Linux/arch-${KERNEL}.efi"
 default_options="--splash /usr/share/systemd/bootctl/splash-arch.bmp"
+
+fallback_uki="${EFI_MOUNT}/EFI/Linux/arch-${KERNEL}-fallback.efi"
+fallback_options="-S autodetect,kms,microcode,consolefont"
 EOF
 
-mkinitcpio -P
-rm -f /boot/initramfs-*.img
+mkinitcpio -p "${KERNEL}"
+rm -f /boot/initramfs-"${KERNEL}"*.img
 
 efibootmgr | grep -F "${LABEL}" | sed -E 's/^Boot([0-9A-Fa-f]{4}).*/\1/' | while read -r bootnum; do
     efibootmgr --bootnum "${bootnum}" --delete-bootnum >/dev/null
-done
+done || true
+
+efibootmgr --create \
+    --disk "${DISK}" \
+    --part "${EFI_PART_NUM}" \
+    --label "${LABEL} (fallback)" \
+    --loader "\\EFI\\Linux\\arch-${KERNEL}-fallback.efi" >/dev/null
 
 efibootmgr --create \
     --disk "${DISK}" \
     --part "${EFI_PART_NUM}" \
     --label "${LABEL}" \
-    --loader "\\EFI\\Linux\\arch-${KERNEL}.efi" \
-    --unicode
+    --loader "\\EFI\\Linux\\arch-${KERNEL}.efi" >/dev/null
 
 efibootmgr -v
