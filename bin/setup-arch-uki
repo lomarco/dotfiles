@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+
+EFI_MOUNT="/efi"
+DISK="/dev/nvme0n1"
+EFI_PART_NUM="1"
+ROOT_DEV="/dev/nvme0n1p2"
+KERNEL="linux-zen"
+LABEL="Hello, i'm arch linux"
+
+ROOT_UUID=$(blkid -s UUID -o value "${ROOT_DEV}")
+if [ -z "${ROOT_UUID}" ]; then
+    echo "Error: failed to determine UUID for ${ROOT_DEV}"
+    exit 1
+fi
+
+mkdir -p /etc/kernel
+echo "root=UUID=${ROOT_UUID} rw quiet loglevel=3 nowatchdog" > /etc/kernel/cmdline
+
+mkdir -p "${EFI_MOUNT}/EFI/Linux"
+
+cat <<EOF > "/etc/mkinitcpio.d/${KERNEL}.preset"
+ALL_config="/etc/mkinitcpio.conf"
+ALL_kver="/boot/vmlinuz-${KERNEL}"
+
+PRESETS=('default')
+
+default_uki="${EFI_MOUNT}/EFI/Linux/arch-${KERNEL}.efi"
+default_options="--splash /usr/share/systemd/bootctl/splash-arch.bmp"
+EOF
+
+mkinitcpio -P
+rm -f /boot/initramfs-*.img
+
+efibootmgr | grep -F "${LABEL}" | sed -E 's/^Boot([0-9A-Fa-f]{4}).*/\1/' | while read -r bootnum; do
+    efibootmgr --bootnum "${bootnum}" --delete-bootnum >/dev/null
+done
+
+efibootmgr --create \
+    --disk "${DISK}" \
+    --part "${EFI_PART_NUM}" \
+    --label "${LABEL}" \
+    --loader "\\EFI\\Linux\\arch-${KERNEL}.efi" \
+    --unicode
+
+efibootmgr -v

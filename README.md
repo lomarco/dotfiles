@@ -73,6 +73,7 @@
 - [supqmk](bin/supqmk)
 - [screenshot](bin/screenshot)
 - [record](bin/record)
+- [setup-arch-uki](bin/setup-arch-uki)
 
 
 ## Install Guide
