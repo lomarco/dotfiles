@@ -2,10 +2,8 @@
 set -eu
 
 EFI_MOUNT="/efi"
-DISK="/dev/nvme0n1"
 EFI_PART_NUM="1"
-ROOT_DEV="/dev/nvme0n1p2"
-KERNEL="linux-zen"
+KERNEL="${KERNEL:-linux-zen}"
 LABEL="Arch Linux (${KERNEL})"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -18,29 +16,47 @@ if ! mountpoint -q "${EFI_MOUNT}"; then
     exit 1
 fi
 
+ROOT_DEV=$(findmnt -no SOURCE /)
 ROOT_UUID=$(blkid -s UUID -o value "${ROOT_DEV}")
 if [ -z "${ROOT_UUID}" ]; then
     echo "Error: failed to determine UUID for ${ROOT_DEV}"
     exit 1
 fi
 
+DISK=$(lsblk -no PKNAME "${ROOT_DEV}" | head -n 1)
+if [ -z "${DISK}" ]; then
+    echo "Error: failed to determine parent disk for ${ROOT_DEV}"
+    exit 1
+fi
+DISK="/dev/${DISK}"
+
 mkdir -p /etc/kernel
-echo "root=UUID=${ROOT_UUID} rw quiet loglevel=3" > /etc/kernel/cmdline
+if [ ! -e /etc/kernel/cmdline ] && [ ! -L /etc/kernel/cmdline ]; then
+    echo "root=UUID=${ROOT_UUID} rw quiet loglevel=3 nowatchdog nmi_watchdog=0" > /etc/kernel/cmdline
+    echo "Created /etc/kernel/cmdline"
+else
+    echo "Keeping existing /etc/kernel/cmdline"
+fi
 
 mkdir -p "${EFI_MOUNT}/EFI/Linux"
 
-cat <<EOF > "/etc/mkinitcpio.d/${KERNEL}.preset"
+PRESET="/etc/mkinitcpio.d/${KERNEL}.preset"
+if [ ! -e "${PRESET}" ] && [ ! -L "${PRESET}" ]; then
+    cat <<EOF > "${PRESET}"
 ALL_config="/etc/mkinitcpio.conf"
 ALL_kver="/boot/vmlinuz-${KERNEL}"
 
 PRESETS=('default' 'fallback')
 
 default_uki="${EFI_MOUNT}/EFI/Linux/arch-${KERNEL}.efi"
-default_options="--splash /usr/share/systemd/bootctl/splash-arch.bmp"
 
 fallback_uki="${EFI_MOUNT}/EFI/Linux/arch-${KERNEL}-fallback.efi"
-fallback_options="-S autodetect,kms,microcode,consolefont"
+fallback_options="-S autodetect,microcode"
 EOF
+    echo "Created ${PRESET}"
+else
+    echo "Keeping existing ${PRESET}"
+fi
 
 mkinitcpio -p "${KERNEL}"
 rm -f /boot/initramfs-"${KERNEL}"*.img
